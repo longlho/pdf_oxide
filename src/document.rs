@@ -8882,14 +8882,33 @@ impl PdfDocument {
                         return Ok(std::sync::Arc::new(found));
                     }
                 }
-                log::warn!(
-                    "Object {} at offset {} is corrupted ({}), using Null placeholder. \
-                     This may result in missing content from the PDF.",
-                    obj_ref.id,
-                    offset,
-                    error_kind
-                );
-                Object::Null
+                // A stream the file ends inside has no `endstream`: what is
+                // left of its data is still its data.
+                let cut_short = data_at.and_then(|_| {
+                    data.extend_from_slice(b"\nendstream");
+                    let (_, parsed) = parse_object(&data).ok()?;
+                    // Half an object stream reads as wrong objects, which would
+                    // keep the page scan from standing in for a lost page tree.
+                    let kind = parsed.as_dict()?.get("Type").and_then(Object::as_name);
+                    (!matches!(kind, Some("ObjStm" | "XRef"))).then_some(parsed)
+                });
+                if let Some(partial) = cut_short {
+                    log::warn!(
+                        "Object {} at offset {} has no endstream; keeping the data that is left",
+                        obj_ref.id,
+                        offset
+                    );
+                    partial
+                } else {
+                    log::warn!(
+                        "Object {} at offset {} is corrupted ({}), using Null placeholder. \
+                         This may result in missing content from the PDF.",
+                        obj_ref.id,
+                        offset,
+                        error_kind
+                    );
+                    Object::Null
+                }
             },
         };
         // The stream parser reads an indirect `/Length` as absent and scans
