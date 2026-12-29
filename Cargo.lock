@@ -307,7 +307,7 @@ dependencies = [
  "regex",
  "rustc-hash",
  "shlex",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1356,7 +1356,7 @@ dependencies = [
  "bitflags",
  "bytemuck",
  "read-fonts 0.47.0",
- "smallvec",
+ "smallvec 1.16.7",
  "yoke",
 ]
 
@@ -1687,7 +1687,7 @@ dependencies = [
  "arrayvec",
  "euclid",
  "polycool",
- "smallvec",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -2064,7 +2064,7 @@ dependencies = [
  "libloading 0.9.1",
  "ndarray",
  "ort-sys",
- "smallvec",
+ "smallvec 1.16.7",
  "tracing",
 ]
 
@@ -2153,7 +2153,7 @@ dependencies = [
  "cfg-if",
  "libc",
  "redox_syscall",
- "smallvec",
+ "smallvec 1.16.7",
  "windows-link 0.2.1",
 ]
 
@@ -2240,7 +2240,7 @@ dependencies = [
  "sha1",
  "sha2",
  "signature",
- "smallvec",
+ "smallvec 2.0.0",
  "spki",
  "stringprep",
  "subsetter",
@@ -2802,7 +2802,7 @@ dependencies = [
  "foldhash",
  "font-types 0.12.7",
  "once_cell",
- "smallvec",
+ "smallvec 1.16.7",
  "yoke",
 ]
 
@@ -3208,6 +3208,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
+name = "smallvec"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "67e30a71d94fb456138fe66a47afec4a944113e0ae911e6f58237c089ed39915"
+
+[[package]]
 name = "spki"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3333,7 +3339,7 @@ dependencies = [
  "rustc-hash",
  "serde",
  "slotmap",
- "smallvec",
+ "smallvec 1.16.7",
 ]
 
 [[package]]
@@ -3552,7 +3558,7 @@ dependencies = [
  "pastey",
  "rustfft",
  "serde",
- "smallvec",
+ "smallvec 1.16.7",
  "tract-data",
  "tract-linalg",
 ]
@@ -3579,7 +3585,7 @@ dependencies = [
  "num-integer",
  "num-traits",
  "parking_lot",
- "smallvec",
+ "smallvec 1.16.7",
  "string-interner",
 ]
 
@@ -3662,7 +3668,7 @@ dependencies = [
  "num-rational",
  "num-traits",
  "prost",
- "smallvec",
+ "smallvec 1.16.7",
  "tract-extra",
  "tract-hir",
  "tract-nnef",
