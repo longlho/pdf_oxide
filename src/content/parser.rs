@@ -2412,6 +2412,24 @@ fn prescan_text_regions(data: &[u8]) -> Option<PrescanResult> {
         }
     }
 
+    // Text shown outside every `BT … ET` has no region to be found by: have
+    // the whole stream read instead of dropping it.
+    let et_index = et_ends(data);
+    let shows_text = crate::document::PdfDocument::has_text_showing_operator;
+    let mut outside_from = 0;
+    for &bt in text_positions.iter().filter(|&&p| data[p] == b'B') {
+        if bt < outside_from {
+            continue;
+        }
+        if shows_text(&data[outside_from..bt]) {
+            return None;
+        }
+        outside_from = next_et_end(&et_index, bt + 2).unwrap_or(len);
+    }
+    if shows_text(&data[outside_from..]) {
+        return None;
+    }
+
     if text_positions.is_empty() {
         return Some(PrescanResult::Empty);
     }
@@ -2431,8 +2449,6 @@ fn prescan_text_regions(data: &[u8]) -> Option<PrescanResult> {
     if do_count > 50 && do_count > bt_count * 10 {
         return None;
     }
-
-    let et_index = et_ends(data);
 
     // For each text position, scan backwards to find the nearest unmatched 'q'
     // to capture CTM state (cm operators between q and BT/Do).

@@ -22631,13 +22631,14 @@ impl PdfDocument {
 
     /// Check if decoded content stream data may contain text.
     ///
-    /// Returns true if the stream contains either:
+    /// Returns true if the stream contains any of:
     /// - A BT (Begin Text) operator (text is directly in the page stream)
     /// - A Do operator (Form XObject invocation that may contain text)
+    /// - A text-showing operator, even outside a text object
     ///
     /// Per §9.4.3, text-showing operators shall only appear within BT...ET text
-    /// objects. However, a page may contain text only inside Form XObjects
-    /// referenced via `Do` operators, so we must also check for those.
+    /// objects, but malformed files show text outside them. A page may also
+    /// contain text only inside Form XObjects referenced via `Do` operators.
     pub(crate) fn may_contain_text(data: &[u8]) -> bool {
         // SIMD-accelerated pre-check using memchr to find candidate positions
         // for BT (Begin Text) and Do (XObject invocation) operators.
@@ -22653,11 +22654,11 @@ impl PdfDocument {
         while offset + 1 < len {
             // Find next 'B' or 'D' byte
             match memchr::memchr2(b'B', b'D', &data[offset..]) {
-                None => return false,
+                None => break,
                 Some(pos) => {
                     let i = offset + pos;
                     if i + 1 >= len {
-                        return false;
+                        break;
                     }
                     // Check for BT operator
                     if data[i] == b'B' && data[i + 1] == b'T' {
@@ -22679,7 +22680,9 @@ impl PdfDocument {
                 },
             }
         }
-        false
+        // A text-showing operator outside any `BT` is malformed (§9.4.1), but
+        // the content parser still reads its string.
+        Self::has_text_showing_operator(data)
     }
 
     /// Whether a page has no text to extract: its resources name no font and

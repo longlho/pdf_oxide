@@ -66,6 +66,18 @@ fn test_text_shown_around_text_objects_in_long_content_is_read() {
     }
 }
 
+/// A comment is not content (§7.2.3), so an operator in one shows nothing,
+/// although its bytes make the reader parse the whole stream.
+#[test]
+fn test_text_operators_in_a_comment_are_not_read() {
+    for graphics in [String::new(), long_graphics()] {
+        let text = text_of(&format!(
+            "{graphics}/F1 12 Tf\n% (Ghost) Tj\nBT 40 150 Td (Inside) Tj ET\n% (Ghost) Tj\n"
+        ));
+        assert_eq!(text.trim(), "Inside");
+    }
+}
+
 #[cfg(feature = "rendering")]
 #[test]
 fn test_every_showing_operator_outside_a_text_object_leaves_ink() {

@@ -2325,7 +2325,6 @@ fn execute_separation_operators(
     // §8.10.1: a form (or a Type 3 glyph) is painted under the clip in force
     // where it is invoked; its own clips intersect that one.
     let mut clip_stack: Vec<Option<std::sync::Arc<Mask>>> = vec![initial_clip];
-    let mut in_text_object = false;
 
     // Pre-resolve ExtGState for the gs cache.
     let ext_g_state_resolved: Option<Object> = match resources {
@@ -3148,14 +3147,12 @@ fn execute_separation_operators(
 
             // Text object
             Operator::BeginText => {
-                in_text_object = true;
                 ctx.text_clip = None;
                 let gs = gs_stack.current_mut();
                 gs.text_matrix = Matrix::identity();
                 gs.text_line_matrix = Matrix::identity();
             },
             Operator::EndText => {
-                in_text_object = false;
                 // §9.3.6: the outlines shown in modes 4-7 become the clip, the
                 // intersection with the clip in force. Glyphs with no outline
                 // leave it unchanged.
@@ -3213,44 +3210,36 @@ fn execute_separation_operators(
 
             // Text positioning
             Operator::Td { tx, ty } => {
-                if in_text_object {
-                    let gs = gs_stack.current_mut();
-                    let translation = Matrix::translation(*tx, *ty);
-                    gs.text_line_matrix = translation.multiply(&gs.text_line_matrix);
-                    gs.text_matrix = gs.text_line_matrix;
-                }
+                let gs = gs_stack.current_mut();
+                let translation = Matrix::translation(*tx, *ty);
+                gs.text_line_matrix = translation.multiply(&gs.text_line_matrix);
+                gs.text_matrix = gs.text_line_matrix;
             },
             Operator::TD { tx, ty } => {
-                if in_text_object {
-                    let gs = gs_stack.current_mut();
-                    gs.leading = -(*ty);
-                    let translation = Matrix::translation(*tx, *ty);
-                    gs.text_line_matrix = translation.multiply(&gs.text_line_matrix);
-                    gs.text_matrix = gs.text_line_matrix;
-                }
+                let gs = gs_stack.current_mut();
+                gs.leading = -(*ty);
+                let translation = Matrix::translation(*tx, *ty);
+                gs.text_line_matrix = translation.multiply(&gs.text_line_matrix);
+                gs.text_matrix = gs.text_line_matrix;
             },
             Operator::Tm { a, b, c, d, e, f } => {
-                if in_text_object {
-                    let gs = gs_stack.current_mut();
-                    gs.text_matrix = Matrix {
-                        a: *a,
-                        b: *b,
-                        c: *c,
-                        d: *d,
-                        e: *e,
-                        f: *f,
-                    };
-                    gs.text_line_matrix = gs.text_matrix;
-                }
+                let gs = gs_stack.current_mut();
+                gs.text_matrix = Matrix {
+                    a: *a,
+                    b: *b,
+                    c: *c,
+                    d: *d,
+                    e: *e,
+                    f: *f,
+                };
+                gs.text_line_matrix = gs.text_matrix;
             },
             Operator::TStar => {
-                if in_text_object {
-                    let gs = gs_stack.current_mut();
-                    let leading = gs.leading;
-                    let translation = Matrix::translation(0.0, -leading);
-                    gs.text_line_matrix = translation.multiply(&gs.text_line_matrix);
-                    gs.text_matrix = gs.text_line_matrix;
-                }
+                let gs = gs_stack.current_mut();
+                let leading = gs.leading;
+                let translation = Matrix::translation(0.0, -leading);
+                gs.text_line_matrix = translation.multiply(&gs.text_line_matrix);
+                gs.text_matrix = gs.text_line_matrix;
             },
 
             // Text showing. Each `render_*_to_plate` returns a scalar
@@ -3258,92 +3247,84 @@ fn execute_separation_operators(
             // into the text matrix through `advance_text_matrix`, which
             // performs the H/V axis swap in one place.
             Operator::Tj { text } => {
-                if in_text_object {
-                    let advance = render_text_to_plate(
-                        pixmaps,
-                        text,
-                        base_transform,
-                        &mut gs_stack,
-                        &color_state_stack,
-                        color_spaces,
-                        resources,
-                        ctx,
-                        clip_stack.last().and_then(|c| c.as_ref()),
-                        target_inks,
-                    )?;
-                    gs_stack.current_mut().advance_text_matrix(advance);
-                }
+                let advance = render_text_to_plate(
+                    pixmaps,
+                    text,
+                    base_transform,
+                    &mut gs_stack,
+                    &color_state_stack,
+                    color_spaces,
+                    resources,
+                    ctx,
+                    clip_stack.last().and_then(|c| c.as_ref()),
+                    target_inks,
+                )?;
+                gs_stack.current_mut().advance_text_matrix(advance);
             },
             Operator::TJ { array } => {
-                if in_text_object {
-                    // `render_tj_to_plate` moves the text matrix element by
-                    // element; applying its total again advanced every TJ
-                    // twice.
-                    render_tj_to_plate(
-                        pixmaps,
-                        array,
-                        base_transform,
-                        &mut gs_stack,
-                        &color_state_stack,
-                        color_spaces,
-                        resources,
-                        ctx,
-                        clip_stack.last().and_then(|c| c.as_ref()),
-                        target_inks,
-                    )?;
-                }
+                // `render_tj_to_plate` moves the text matrix element by
+                // element; applying its total again advanced every TJ
+                // twice.
+                render_tj_to_plate(
+                    pixmaps,
+                    array,
+                    base_transform,
+                    &mut gs_stack,
+                    &color_state_stack,
+                    color_spaces,
+                    resources,
+                    ctx,
+                    clip_stack.last().and_then(|c| c.as_ref()),
+                    target_inks,
+                )?;
             },
             Operator::Quote { text } => {
-                if in_text_object {
-                    let gs_mut = gs_stack.current_mut();
-                    let leading = gs_mut.leading;
-                    let translation = Matrix::translation(0.0, -leading);
-                    gs_mut.text_line_matrix = translation.multiply(&gs_mut.text_line_matrix);
-                    gs_mut.text_matrix = gs_mut.text_line_matrix;
+                let gs_mut = gs_stack.current_mut();
+                let leading = gs_mut.leading;
+                let translation = Matrix::translation(0.0, -leading);
+                gs_mut.text_line_matrix = translation.multiply(&gs_mut.text_line_matrix);
+                gs_mut.text_matrix = gs_mut.text_line_matrix;
 
-                    let advance = render_text_to_plate(
-                        pixmaps,
-                        text,
-                        base_transform,
-                        &mut gs_stack,
-                        &color_state_stack,
-                        color_spaces,
-                        resources,
-                        ctx,
-                        clip_stack.last().and_then(|c| c.as_ref()),
-                        target_inks,
-                    )?;
-                    gs_stack.current_mut().advance_text_matrix(advance);
-                }
+                let advance = render_text_to_plate(
+                    pixmaps,
+                    text,
+                    base_transform,
+                    &mut gs_stack,
+                    &color_state_stack,
+                    color_spaces,
+                    resources,
+                    ctx,
+                    clip_stack.last().and_then(|c| c.as_ref()),
+                    target_inks,
+                )?;
+                gs_stack.current_mut().advance_text_matrix(advance);
             },
             Operator::DoubleQuote {
                 word_space,
                 char_space,
                 text,
             } => {
-                if in_text_object {
-                    let gs_mut = gs_stack.current_mut();
-                    gs_mut.word_space = *word_space;
-                    gs_mut.char_space = *char_space;
-                    let leading = gs_mut.leading;
-                    let translation = Matrix::translation(0.0, -leading);
-                    gs_mut.text_line_matrix = translation.multiply(&gs_mut.text_line_matrix);
-                    gs_mut.text_matrix = gs_mut.text_line_matrix;
+                let gs_mut = gs_stack.current_mut();
+                gs_mut.word_space = *word_space;
+                gs_mut.char_space = *char_space;
+                let leading = gs_mut.leading;
+                let translation = Matrix::translation(0.0, -leading);
+                gs_mut.text_line_matrix = translation.multiply(&gs_mut.text_line_matrix);
+                gs_mut.text_matrix = gs_mut.text_line_matrix;
 
-                    let advance = render_text_to_plate(
-                        pixmaps,
-                        text,
-                        base_transform,
-                        &mut gs_stack,
-                        &color_state_stack,
-                        color_spaces,
-                        resources,
-                        ctx,
-                        clip_stack.last().and_then(|c| c.as_ref()),
-                        target_inks,
-                    )?;
-                    gs_stack.current_mut().advance_text_matrix(advance);
-                }
+                let advance = render_text_to_plate(
+                    pixmaps,
+                    text,
+                    base_transform,
+                    &mut gs_stack,
+                    &color_state_stack,
+                    color_spaces,
+                    resources,
+                    ctx,
+                    clip_stack.last().and_then(|c| c.as_ref()),
+                    target_inks,
+                )?;
+                gs_stack.current_mut().advance_text_matrix(advance);
             },
 
             // ExtGState
