@@ -90,6 +90,22 @@ modifications are noted. No AFM file is redistributed here; the values were
 extracted from them into the tables named above.
 
 --------------------------------------------------------------------------------
+DejaVu Sans
+--------------------------------------------------------------------------------
+
+DejaVu Sans and DejaVu Sans Bold, version 2.37
+(src/fonts/assets/DejaVuSans.ttf, src/fonts/assets/DejaVuSans-Bold.ttf,
+https://dejavu-fonts.github.io), are compiled into the library.
+
+Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera is a
+trademark of Bitstream, Inc.
+Copyright (c) 2006 by Tavmjong Bah. All Rights Reserved.
+DejaVu changes are in public domain.
+Distributed under the Bitstream Vera and Arev font licenses. The Bitstream
+Vera text is in src/fonts/assets/LICENSE-DejaVu; both are in the license field
+of each font file.
+
+--------------------------------------------------------------------------------
 nlohmann/json
 --------------------------------------------------------------------------------
 
