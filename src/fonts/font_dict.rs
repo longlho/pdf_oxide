@@ -5339,7 +5339,8 @@ impl FontInfo {
             ("WinAnsiEncoding", 150) => endash,
             ("WinAnsiEncoding", 151) => emdash,
             ("WinAnsiEncoding", 133) => ellipsis,
-            ("WinAnsiEncoding", 149) => 350.0,
+            // 127 is unused, and shows the bullet too (Annex D.2, note 3).
+            ("WinAnsiEncoding", 127 | 149) => 350.0,
             ("WinAnsiEncoding", 145 | 146) => quotesingle,
             ("WinAnsiEncoding", 147 | 148) => quotedbl,
             // StandardEncoding places the same glyphs elsewhere entirely.
@@ -6506,24 +6507,49 @@ impl FontInfo {
             return None;
         }
         let name = super::unicode_decode::strip_subset_tag(&self.base_font);
-        let named = |known: &[&str]| {
-            name.split([',', '-', ' ', '_'])
-                .any(|part| known.iter().any(|k| part.eq_ignore_ascii_case(k)))
-        };
         if let Some(shown) = super::symbol_font_codes::wingdings_character(name, c) {
             return Some(shown);
         }
         let unused = u8::try_from(u32::from(c))
             .is_ok_and(|code| super::annex_d_names::win_ansi(code).is_none());
-        let of_symbols =
-            named(&["Symbol", "SymbolMT"]) || Self::base_font_name_is_zapf_dingbats(name);
-        (!of_symbols && !(unused && unread_name.is_some()))
+        (!Self::names_a_font_of_symbols(name) && !(unused && unread_name.is_some()))
             .then(|| super::unicode_decode::win_ansi_for_c1(c))
+    }
+
+    /// Whether `name`, without its subset tag, is the Symbol or ZapfDingbats
+    /// font, by a whole part of it.
+    fn names_a_font_of_symbols(name: &str) -> bool {
+        name.split([',', '-', ' ', '_']).any(|part| {
+            ["Symbol", "SymbolMT"]
+                .iter()
+                .any(|k| part.eq_ignore_ascii_case(k))
+        }) || Self::base_font_name_is_zapf_dingbats(name)
+    }
+
+    /// Whether code 0x7F is the bullet WinAnsiEncoding shows for a code it
+    /// leaves unused (Annex D.2, note 3). Unlike the unused codes above it,
+    /// this one says nothing without that encoding: it is ASCII's DEL. A glyph
+    /// `/Differences` puts on the code replaces the bullet (§9.6.6.1), and a
+    /// font of symbols has codes of its own.
+    fn del_is_the_win_ansi_bullet(&self) -> bool {
+        let encoding = match &self.encoding {
+            Encoding::Standard(name) => Some(name.as_str()),
+            Encoding::Custom(_) => self.base_encoding.as_deref(),
+            Encoding::Identity => None,
+        };
+        let name = super::unicode_decode::strip_subset_tag(&self.base_font);
+        encoding == Some("WinAnsiEncoding")
+            && !self.diff_glyph_names.contains_key(&0x7F)
+            && !Self::names_a_font_of_symbols(name)
+            && super::symbol_font_codes::wingdings_character(name, '\u{95}').is_none()
     }
 
     /// The text of a code this font maps to no character
     /// ([`super::unicode_decode::unmapped_code_text`]).
     pub(crate) fn text_of_unmapped_code(&self, code: u32) -> String {
+        if code == 0x7F && self.del_is_the_win_ansi_bullet() {
+            return '\u{2022}'.to_string();
+        }
         match char::from_u32(code).filter(|c| ('\u{80}'..='\u{9F}').contains(c)) {
             Some(c) => self
                 .meaning_of_c1(code, c)
