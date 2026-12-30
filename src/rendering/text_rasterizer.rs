@@ -1056,11 +1056,32 @@ fn serif_flag_from_flags(flags: Option<i32>) -> Option<bool> {
     ((f & NONSYMBOLIC_BIT) != 0).then_some(false)
 }
 
+/// The family the bundled faces are registered under. It is not their own
+/// name: a host's `DejaVu Sans` is one of the generic families, and theirs
+/// must be reached only after every installed face.
+const BUNDLED_FAMILY: &str = "pdf_oxide bundled sans";
+
+/// Adds the faces the library carries to `db`, as [`BUNDLED_FAMILY`].
+fn register_bundled_faces(db: &mut fontdb::Database) {
+    use crate::fonts::bundled::{DEJAVU_SANS, DEJAVU_SANS_BOLD};
+    for data in [DEJAVU_SANS, DEJAVU_SANS_BOLD] {
+        let mut parsed = fontdb::Database::new();
+        parsed.load_font_source(fontdb::Source::Binary(std::sync::Arc::new(data)));
+        for face in parsed.faces() {
+            let mut face = face.clone();
+            face.families =
+                vec![(BUNDLED_FAMILY.to_string(), fontdb::Language::English_UnitedStates)];
+            db.push_face_info(face);
+        }
+    }
+}
+
 fn system_fontdb() -> std::sync::Arc<fontdb::Database> {
     SYSTEM_FONTDB
         .get_or_init(|| {
             let mut db = fontdb::Database::new();
             db.load_system_fonts();
+            register_bundled_faces(&mut db);
             // Guarantee a CJK-covering face exists no matter which fonts the
             // host has installed. Registered under its real family name
             // ("Droid Sans Fallback"), so the existing fallback resolver only
@@ -2480,7 +2501,8 @@ impl TextRasterizer {
         // families (§9.6.2.2) and their TrueType equivalents are the one
         // name table a reader is expected to know, and their installed
         // stand-ins are fontconfig's metric-compatible alias groups.
-        if let Some(group) = standard_family_group(clean_name) {
+        let standard_family = standard_family_group(clean_name);
+        if let Some(group) = standard_family {
             variants.extend(group.metric_compatible().iter().map(|n| n.to_string()));
         }
 
@@ -2502,10 +2524,14 @@ impl TextRasterizer {
         // name — `Times New Roman` fell to the generic sans before the
         // metric-compatible `Liberation Serif` was ever asked for.
         let generic = generic_font_families(flags);
+        // §9.6.2.2: the standard 14 fonts are the reader's to supply, so one of
+        // them is drawn with a bundled face when the host has none to offer.
+        let bundled = standard_family.map(|_| fontdb::Family::Name(BUNDLED_FAMILY));
         let candidates = variants
             .iter()
             .map(|v| fontdb::Family::Name(v))
-            .chain(generic.iter().copied());
+            .chain(generic.iter().copied())
+            .chain(bundled);
         for family in candidates {
             let families = [family];
             let query = fontdb::Query {
@@ -2524,6 +2550,13 @@ impl TextRasterizer {
                         index,
                         arc_data.len()
                     );
+                    if bundled == Some(family) {
+                        log::warn!(
+                            "No installed font stands in for '{}'; it is drawn with the \
+                             bundled DejaVu Sans",
+                            pdf_font_name
+                        );
+                    }
                     return Some((id, arc_data, index));
                 }
             }

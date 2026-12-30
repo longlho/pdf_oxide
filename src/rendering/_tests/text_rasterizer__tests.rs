@@ -91,6 +91,10 @@ use std::collections::HashMap;
 pub(super) static SUBSTITUTE_SEARCHES: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
+/// Held by each test that searches for a substitute face, so that one counting
+/// the searches counts its own.
+static SEARCHING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// A non-embedded font's substitute is searched for once per rasteriser,
 /// not once per text show.
 ///
@@ -104,6 +108,7 @@ pub(super) static SUBSTITUTE_SEARCHES: std::sync::atomic::AtomicU64 =
 #[test]
 fn a_substitute_face_is_searched_for_once_per_name() {
     use std::sync::atomic::Ordering;
+    let _searching = SEARCHING.lock().unwrap_or_else(|e| e.into_inner());
     let rasterizer = TextRasterizer::new();
     SUBSTITUTE_SEARCHES.store(0, Ordering::Relaxed);
     let first = rasterizer.load_font_data("Courier", Some(33), None);
@@ -126,6 +131,35 @@ fn a_substitute_face_is_searched_for_once_per_name() {
         2,
         "a different name is a different question and searches once"
     );
+}
+
+/// The bundled faces stand in for a standard font only where no installed face
+/// does, and for no other font.
+#[test]
+fn a_bundled_face_is_the_last_resort_of_a_standard_font() {
+    let _searching = SEARCHING.lock().unwrap_or_else(|e| e.into_inner());
+    let post_script_name = |db: &fontdb::Database, name: &str| {
+        let rasterizer = TextRasterizer::with_fontdb(Arc::new(db.clone()));
+        let (id, _, _) = rasterizer.load_font_data(name, Some(32), None)?;
+        db.face(id)
+            .map(|f| (f.post_script_name.clone(), f.families[0].0.clone()))
+    };
+    let bundled = |name: &str| Some((name.to_string(), BUNDLED_FAMILY.to_string()));
+
+    let mut bare = fontdb::Database::new();
+    register_bundled_faces(&mut bare);
+    assert_eq!(post_script_name(&bare, "Helvetica"), bundled("DejaVuSans"));
+    assert_eq!(post_script_name(&bare, "Arial,Bold"), bundled("DejaVuSans-Bold"));
+    assert_eq!(post_script_name(&bare, "SomeOtherFace"), None);
+
+    // The last of the generic families there is, so every other one is asked
+    // for before the bundled faces too.
+    let mut host = bare.clone();
+    let mut installed = bare.faces().next().expect("a face").clone();
+    installed.families[0].0 = "FreeMono".to_string();
+    host.push_face_info(installed);
+    let found = post_script_name(&host, "Helvetica").expect("a face");
+    assert_eq!(found.1, "FreeMono");
 }
 
 /// A run with no drops must produce no warning.
